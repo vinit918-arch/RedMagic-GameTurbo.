@@ -11,23 +11,29 @@ jobs:
     - name: Checkout Source Code
       uses: actions/checkout@v4
 
-    - name: Clean and Setup Project Structure from Zip
+    - name: Smart Unzip and Auto Project Fixer
       run: |
-        # Agar aapki zip file ka naam alag hai, toh niche 'gameturbo.zip' ki jagah apni file ka naam likhein
-        if [ -f gameturbo.zip ]; then
-          unzip -o gameturbo.zip -d extracted_project
+        # Sabse pehle dhoodhenge ki repository mein zip file kis naam se hai
+        ZIP_NAME=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+        
+        if [ -n "$ZIP_NAME" ]; then
+          echo "Zip file found: $ZIP_NAME"
+          unzip -o "$ZIP_NAME" -d extracted_project
           
-          # Yeh check karega ki project direct zip mein hai ya andar kisi folder mein
-          INSIDE_DIR=$(find extracted_project -maxdepth 2 -name "settings.gradle*" -exec dirname {} \;)
+          # Pure extracted folder mein dhoodhenge ki settings.gradle ya settings.gradle.kts kahan chhupi hai
+          SETTINGS_DIR=$(find extracted_project -name "settings.gradle*" -exec dirname {} \; | head -n 1)
           
-          if [ -n "$INSIDE_DIR" ]; then
-            echo "Project found inside: $INSIDE_DIR"
-            cp -r $INSIDE_DIR/* . 2>/dev/null || true
-            cp -r $INSIDE_DIR/.[!.]* . 2>/dev/null || true
+          if [ -n "$SETTINGS_DIR" ]; then
+            echo "Real project found inside: $SETTINGS_DIR"
+            cp -r $SETTINGS_DIR/* . 2>/dev/null || true
+            cp -r $SETTINGS_DIR/.[!.]* . 2>/dev/null || true
           else
+            echo "No settings.gradle found inside zip, just copying everything to root"
             cp -r extracted_project/* . 2>/dev/null || true
           fi
-          rm -rf extracted_project gameturbo.zip
+          rm -rf extracted_project "$ZIP_NAME"
+        else
+          echo "No zip file found in root directory! Checking if project is already unzipped..."
         fi
 
     - name: Set up JDK 17
@@ -38,6 +44,7 @@ jobs:
 
     - name: Force Generate Proper Gradle Wrapper
       run: |
+        # Agar unzip sahi hua hai toh yeh chal jayega
         gradle wrapper --gradle-version 9.3.1
         chmod +x gradlew
 
